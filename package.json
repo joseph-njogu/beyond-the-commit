@@ -1,0 +1,12 @@
+{
+  "name": "beyond-the-commit",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/build.mjs && node scripts/dev.mjs",
+    "anchor:devnet": "node scripts/anchor-devnet.mjs"
+  }
+}

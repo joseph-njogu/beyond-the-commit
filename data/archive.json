@@ -1,0 +1,152 @@
+[
+  {
+    "id": "portal",
+    "date": "Mar–Nov",
+    "sort": 3,
+    "title": "Engineering a security operations backend",
+    "category": "Backend",
+    "text": "Developed a Django REST API for an operations portal, with role-based access, incident records, investigations, attendance and business-scoped data.",
+    "detail": "The work centered on modeling operational workflows, evolving the API and keeping business-specific data isolated. Authentication, OTP, JWT refresh and role permissions were recurring design concerns.",
+    "lesson": "Good backend design begins with clear boundaries between business data, user roles and operational workflows.",
+    "tags": [
+      "Django",
+      "DRF",
+      "PostgreSQL",
+      "JWT"
+    ]
+  },
+  {
+    "id": "insurance",
+    "date": "Nov",
+    "sort": 11,
+    "title": "Refining an insurance platform API",
+    "category": "Backend",
+    "text": "Worked on an insurance backend with customer, staff, underwriting and vendor roles. Investigated schema generation and permission behavior.",
+    "detail": "Role-based querysets and schema inspection highlighted the need to handle anonymous requests and documentation generation safely.",
+    "lesson": "Schema generation is another execution path; views must not assume every request represents an authenticated customer.",
+    "tags": [
+      "Django",
+      "REST API",
+      "RBAC"
+    ]
+  },
+  {
+    "id": "eviction",
+    "date": "Nov",
+    "sort": 11,
+    "title": "Investigating Kubernetes resource pressure",
+    "category": "Reliability",
+    "text": "Diagnosed build pod evictions and disk-pressure conditions in a managed Kubernetes environment.",
+    "detail": "Reviewed container ephemeral-storage consumption, available disk capacity, resource requests, limits and scheduler placement. The investigation informed resource-management improvements.",
+    "lesson": "Resource requests influence scheduling; limits alone cannot resolve insufficient node capacity.",
+    "tags": [
+      "Kubernetes",
+      "Tekton",
+      "AWS"
+    ]
+  },
+  {
+    "id": "rollout",
+    "date": "Nov",
+    "sort": 11,
+    "title": "Debugging deployment rollout failures",
+    "category": "Reliability",
+    "text": "Investigated an unexpectedly short deployment progress deadline and rollout behavior.",
+    "detail": "Reviewed deployment status and readiness behavior, then examined a more appropriate progress deadline to accommodate startup.",
+    "lesson": "Rollout deadlines should reflect measured startup and readiness, not an arbitrary timeout.",
+    "tags": [
+      "Kubernetes",
+      "CI/CD"
+    ]
+  },
+  {
+    "id": "access",
+    "date": "Nov",
+    "sort": 11,
+    "title": "Troubleshooting cluster access",
+    "category": "Security",
+    "text": "Investigated authentication and IAM authorization errors affecting access to a managed Kubernetes cluster.",
+    "detail": "Distinguished cloud identity permissions from cluster authentication and Kubernetes RBAC, and reviewed the available access management path.",
+    "lesson": "Cloud authentication and Kubernetes authorization are separate layers of the access model.",
+    "tags": [
+      "AWS",
+      "IAM",
+      "Kubernetes"
+    ]
+  },
+  {
+    "id": "quota",
+    "date": "Nov",
+    "sort": 11,
+    "title": "Designing layered API rate limits",
+    "category": "Security",
+    "text": "Designed a layered rate-limiting approach combining edge controls with per-user application quotas.",
+    "detail": "The design uses a short-window edge rate rule and a daily authenticated-user quota backed by a shared counter store. This is a design proposal, not a claim of deployment.",
+    "lesson": "Use edge protection for traffic bursts and application identity for precise user-specific quotas.",
+    "tags": [
+      "AWS",
+      "Django",
+      "Redis"
+    ]
+  },
+  {
+    "id": "tls",
+    "date": "Dec",
+    "sort": 12,
+    "title": "Hardening search infrastructure",
+    "category": "Security",
+    "text": "Worked on Elasticsearch authentication and TLS, adapting dependent services to use secure connections.",
+    "detail": "The work included secure client connectivity, credential management, certificate readiness and troubleshooting a failing configuration import.",
+    "lesson": "Security changes must account for all dependent services and automation, not only the primary database.",
+    "tags": [
+      "Elasticsearch",
+      "TLS",
+      "Kubernetes"
+    ]
+  },
+  {
+    "id": "jwt",
+    "date": "Dec",
+    "sort": 12,
+    "title": "Improving session continuity",
+    "category": "Backend",
+    "text": "Adjusted and investigated JWT access and refresh-token settings for a Django application.",
+    "detail": "Reviewed refresh-token rotation, blacklisting and the relationship between access and refresh lifetimes.",
+    "lesson": "Session usability and session security depend on both server configuration and client token handling.",
+    "tags": [
+      "Django",
+      "JWT",
+      "DRF"
+    ]
+  },
+  {
+    "id": "monitoring",
+    "date": "Dec",
+    "sort": 12,
+    "title": "Building an observability foundation",
+    "category": "Reliability",
+    "text": "Prepared a Kubernetes monitoring stack focused on service uptime across application environments.",
+    "detail": "Validated metric availability, chart dependencies, resource requirements, ARM64 compatibility and server-side manifest application. These validations were documented; a full production rollout is not asserted.",
+    "lesson": "Monitoring starts with meaningful signals, validated resources and a controlled deployment plan.",
+    "tags": [
+      "Prometheus",
+      "Kubernetes",
+      "Helm"
+    ]
+  },
+  {
+    "id": "delivery",
+    "date": "Dec",
+    "sort": 12,
+    "title": "Standardizing deployment automation",
+    "category": "Delivery",
+    "text": "Designed a proof of concept for centralized deployment scripts and repeatable agent-driven CI/CD stages.",
+    "detail": "The POC separated pipeline preparation, image build, transfer and deployment, with secrets kept outside the source repository.",
+    "lesson": "Standardization makes repeated deployments easier to audit and maintain.",
+    "tags": [
+      "GitHub Actions",
+      "CI/CD",
+      "AWS"
+    ]
+  }
+]
