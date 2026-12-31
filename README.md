@@ -4,7 +4,7 @@ A personal engineering archive for Joseph Njogu. Phase 2 adds a Gemini-ready ass
 
 ## Run locally
 
-Requires Node.js 22+; no third-party dependencies.
+Requires Node.js 22.9+ (latest 22.x LTS recommended); no runtime third-party dependencies. The development script loads .env when present.
 
 ```sh
 npm run build
@@ -35,6 +35,9 @@ The Worker calls Google's Interactions API using an API key header and stateless
 Google may apply its own applicable service and data-handling terms. The app sends only the sanitized archive and the submitted question (or a chosen theme), never time capsule contents, private repo data, keys, identity headers or GitHub statistics. A user should not include confidential details in a question.
 
 ## Deployment
+
+For the Phase 5 standalone production backend, see [Production deployment](docs/PRODUCTION_BACKEND.md). It deploys a protected Cloudflare Worker and connects the GitHub Pages frontend without publishing credentials. The original Sites entrypoint remains separate.
+
 
 ### ChatGPT Sites / Cloudflare Worker
 The build outputs a self-contained Worker at dist/server/index.js, plus static assets at dist/static. The hosted Site has a separate deployment manifest which is deliberately not included in the portable source ZIP.

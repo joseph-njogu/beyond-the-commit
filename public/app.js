@@ -35,19 +35,53 @@ function analytics(){return intro('THE SIGNALS','GitHub analytics','Explore Jose
 async function github(user){let results=$('#githubResults');const loading='<div class="notice">Fetching public profile and 2026 indexed activity…</div>';results.innerHTML=loading;githubState={user,html:loading};const api=async path=>{let r=await fetch('https://api.github.com'+path,{headers:{Accept:'application/vnd.github+json'}});if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub rate limit or access restriction. Try again later.':r.status===404?'GitHub username not found.':'GitHub returned HTTP '+r.status);return r.json()};const search=async(kind,q)=>{let d=await api('/search/'+kind+'?per_page=1&q='+encodeURIComponent(q));return d.incomplete_results?String(d.total_count)+'*':String(d.total_count)};try{const profile=await api('/users/'+encodeURIComponent(user));const date='2026-01-01..2026-12-31';const resultsList=await Promise.allSettled([search('commits','author:'+user+' committer-date:'+date+' is:public'),search('issues','author:'+user+' type:pr created:'+date+' is:public'),search('issues','author:'+user+' type:issue created:'+date+' is:public')]);let html='<div class="notice">Public profile: <a class="link" target="_blank" rel="noopener" href="https://github.com/'+encodeURIComponent(user)+'">'+esc(profile.login)+'</a> · Retrieved '+esc(new Date().toLocaleString())+'</div><div class="analytics-grid">'+resultsList.map((r,i)=>'<div class="stat"><div class="label">'+['Indexed commits','Pull requests created','Issues created'][i]+'</div><strong>'+esc(r.status==='fulfilled'?r.value:'—')+'</strong><small>'+esc(r.status==='fulfilled'?'Public search · 2026':r.reason.message)+'</small></div>').join('')+'</div><p>* GitHub reports incomplete results for marked counts.</p>';githubState={user,html};if(view==='analytics')$('#githubResults').innerHTML=html}catch(err){let html='<div class="notice error">'+esc(err.message==='Failed to fetch'?'Could not reach GitHub from this browser. Check network access and retry.':err.message)+'</div>';githubState={user,html};if(view==='analytics')$('#githubResults').innerHTML=html}}
 let chat=[{role:'assistant',mode:'local',text:'Welcome. Ask about a project, challenge or lesson from this archive. I can find relevant entries and summarize their documented details.',sources:[]}];
 let aiStatus=null, aiStatusLoading=false, aiMode='local', aiBusy=false, reflectionBusy=false, reflectionDraft=null, reflectionTheme='year', questionDraft='';
-const aiEndpoint=p=>new URL('api/ai/'+p,document.baseURI).href;
+// The public API origin is build-time configuration, never a secret. Demo access
+// is kept only in memory and sent exclusively to that configured HTTPS origin.
+const apiOrigin=typeof BTC_API_ORIGIN==='string'?BTC_API_ORIGIN:'';
+const connectedDemo=Boolean(apiOrigin)||(typeof BTC_PRODUCTION!=='undefined'&&BTC_PRODUCTION===true);
+let demoToken='',demoChecking=false,accessEpoch=0;
+const integrationURL=p=>new URL(apiOrigin?'/api/'+p:'api/'+p,apiOrigin||document.baseURI).href;
+const aiEndpoint=p=>integrationURL('ai/'+p);
+function apiFetch(url,options={}){
+ const headers={...(options.headers||{})};
+ if(demoToken)headers.Authorization='Bearer '+demoToken;
+ return fetch(url,{...options,headers,redirect:'error',credentials:apiOrigin?'omit':'same-origin'});
+}
+async function unlockDemo(){
+ if(demoChecking)return;
+ const input=$('#demoToken'),message=$('#demoMessage'),candidate=input.value.trim();
+ if(!/^[a-f0-9]{64}$/.test(candidate)){message.textContent='Enter the 64-character demo access code.';return}
+ demoChecking=true;message.textContent='Checking access…';
+ try{
+  const res=await fetch(integrationURL('demo/status'),{headers:{Accept:'application/json',Authorization:'Bearer '+candidate},redirect:'error',credentials:'omit',signal:AbortSignal.timeout(6000)});
+  const result=await res.json();
+  if(!res.ok||!result.configured||!result.authenticated)throw Error('Demo access rejected or backend not configured.');
+  demoToken=candidate;input.value='';message.textContent='Connected. Live features are available when provider credentials are configured.';
+  $('#liveAccess').textContent='Live access ✓';$('#lockDemo').hidden=false;
+  resetProviderStatus();
+ }catch{message.textContent='Could not unlock live integrations. Check your code and backend deployment.'}
+ finally{demoChecking=false}
+}
+function resetProviderStatus(){
+ accessEpoch++;aiStatus=null;aiMode='local';snowState=null;snowResult=null;aiStatusLoading=false;snowChecking=false;
+ if(view==='assistant'||view==='reflections'||view==='insights')render();
+}
+function lockDemo(){
+ demoToken='';$('#demoToken').value='';$('#demoMessage').textContent='Live integrations locked.';
+ $('#liveAccess').textContent='Live access';$('#lockDemo').hidden=true;resetProviderStatus();
+}
 async function checkAI(){
  if(aiStatusLoading||aiStatus)return;
- aiStatusLoading=true;
- try{let r=await fetch(aiEndpoint('status'),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();aiStatus=await r.json();if(typeof aiStatus.configured!=='boolean')throw Error();if(aiStatus.configured)aiMode='gemini';}
- catch{aiStatus={configured:false,reason:'unavailable'}}
- finally{aiStatusLoading=false;if(view==='assistant'||view==='reflections')render()}
+ aiStatusLoading=true;const epoch=accessEpoch;
+ try{let r=await apiFetch(aiEndpoint('status'),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();const payload=await r.json();if(epoch!==accessEpoch)return;aiStatus=payload;if(typeof aiStatus.configured!=='boolean')throw Error();if(aiStatus.configured)aiMode='gemini';}
+ catch{if(epoch===accessEpoch)aiStatus={configured:false,reason:'unavailable'}}
+ finally{if(epoch===accessEpoch){aiStatusLoading=false;if(view==='assistant'||view==='reflections')render()}}
 }
 function aiStatusLabel(){
  if(!aiStatus)return 'Checking Gemini availability…';
  if(aiStatus.configured)return 'Gemini configured · connection tested on generation';
  if(aiStatus.reason==='missing_key')return 'Gemini not configured · local mode available';
- if(aiStatus.reason==='authentication_required')return 'Gemini requires an authorized sign-in · local mode available';
+ if(aiStatus.reason==='authentication_required')return 'Gemini requires live access · local mode available';
  return 'Gemini endpoint unavailable · local mode available';
 }
 function sourceLinks(ids){
@@ -70,7 +104,7 @@ function localAnswer(q){
  return {answer:matches.length?matches.map(({e})=>e.title+' ('+e.date+' 2026)\n'+e.text+'\nLesson: '+e.lesson).join('\n\n'):'I could not find a documented entry matching your question. Try Kubernetes, security, Django, monitoring, JWT or CI/CD.',sourceIds:matches.map(({e})=>e.id),mode:'local'};
 }
 async function requestAI(path,body){
- let r=await fetch(aiEndpoint(path),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(26000)});
+ let r=await apiFetch(aiEndpoint(path),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(26000)});
  let data=await r.json();if(!r.ok||data.mode!=='gemini'||typeof data.answer!=='string'||!Array.isArray(data.sourceIds))throw Error(data.message||'Gemini is unavailable.');
  return data;
 }
@@ -110,22 +144,21 @@ function capsuleView(){return intro('THE FUTURE','Digital time capsule','Preserv
 function collectCapsule(){return {reflection:$('#reflection').value,goals:$('#goals').value,date:$('#revisit').value}}
 function showEntry(id){const e=entries.find(x=>x.id===id);if(!e)return;$('#detailContent').innerHTML='<div class="eyebrow">'+e.date+' 2026 · '+e.category+'</div><h2>'+e.title+'</h2><p>'+e.text+'</p><p>'+e.detail+'</p>'+tags(e.tags)+'<div class="lesson"><b>Engineering takeaway:</b> '+e.lesson+'</div>';if(!$('#detailDialog').open)$('#detailDialog').showModal()}
 function showProject(i){let p=projects[i];$('#detailContent').innerHTML='<div class="eyebrow">'+p.category+'</div><h2>'+p.title+'</h2><p>'+p.description+'</p>'+tags(p.tags)+'<h3>Related milestones</h3>'+p.ids.map(id=>{let e=entries.find(x=>x.id===id);return '<button class="result open-entry" data-id="'+id+'">'+e.title+'<small>'+e.date+' 2026</small></button>'}).join('');$('#detailDialog').showModal()}
-const integrationURL=p=>new URL('api/'+p,document.baseURI).href;
 let snowState=null,snowChecking=false,snowBusy=false,snowResult=null,snowError='',insightFilter='All',proofBusy=false,proofResult=null,proofError='',proofForm={network:'devnet',signature:'',signer:''},localFileResult='';
 const localRows=()=>{const counts=new Map();for(const e of entries){const k=JSON.stringify([e.category,e.date]);counts.set(k,(counts.get(k)||0)+1)}return [...counts].map(([k,count])=>{const [category,period]=JSON.parse(k);return{category,period,count}})};
 const chartsOrder=['Backend','Reliability','Security','Delivery'];
 const periodOrder=[...new Set(entries.map(e=>e.date))];
 async function checkSnow(){
- if(snowChecking||snowState)return;snowChecking=true;
- try{const r=await fetch(integrationURL('snowflake/status'),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();snowState=await r.json();if(typeof snowState.configured!=='boolean')throw Error()}
- catch{snowState={configured:false,reason:'endpoint_unavailable'}}
- finally{snowChecking=false;if(view==='insights')render()}
+ if(snowChecking||snowState)return;snowChecking=true;const epoch=accessEpoch;
+ try{const r=await apiFetch(integrationURL('snowflake/status'),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();const payload=await r.json();if(epoch!==accessEpoch)return;snowState=payload;if(typeof snowState.configured!=='boolean')throw Error()}
+ catch{if(epoch===accessEpoch)snowState={configured:false,reason:'endpoint_unavailable'}}
+ finally{if(epoch===accessEpoch){snowChecking=false;if(view==='insights')render()}}
 }
 function snowLabel(){
  if(!snowState)return 'Checking warehouse configuration…';
  if(snowState.configured)return snowResult?'Snowflake snapshot retrieved':'Snowflake configured · query not yet run';
  if(snowState.reason==='missing_config')return 'Snowflake credentials not configured';
- if(snowState.reason==='authentication_required')return 'Snowflake requires an authenticated visitor';
+ if(snowState.reason==='authentication_required')return 'Snowflake requires live access';
  if(snowState.reason==='invalid_config')return 'Snowflake configuration is invalid';
  return 'Snowflake server endpoint not available';
 }
@@ -144,7 +177,7 @@ function insights(){
 }
 async function loadSnow(){
  if(snowBusy||!snowState?.configured)return;snowBusy=true;snowError='';render();
- try{const r=await fetch(integrationURL('snowflake/analytics'),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}',signal:AbortSignal.timeout(24000)});const data=await r.json();if(!r.ok||data.source!=='snowflake'||data.snapshot!==ARCHIVE_PROOF.sha256||!Array.isArray(data.rows))throw Error(data.message||'Warehouse query unavailable.');snowResult=data}
+ try{const r=await apiFetch(integrationURL('snowflake/analytics'),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:'{}',signal:AbortSignal.timeout(24000)});const data=await r.json();if(!r.ok||data.source!=='snowflake'||data.snapshot!==ARCHIVE_PROOF.sha256||!Array.isArray(data.rows))throw Error(data.message||'Warehouse query unavailable.');snowResult=data}
  catch(err){snowResult=null;snowError=err.message||'Warehouse query unavailable. Using local counts.'}
  finally{snowBusy=false;if(view==='insights')render()}
 }
@@ -159,7 +192,7 @@ function verification(){
 }
 async function verifyProof(){
  if(proofBusy)return;proofForm={network:$('#proofNetwork').value,signature:$('#proofSignature').value.trim(),signer:$('#proofSigner').value.trim()};proofBusy=true;proofResult=null;proofError='';render();
- try{const r=await fetch(integrationURL('solana/verify'),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({network:proofForm.network,signature:proofForm.signature,expectedSigner:proofForm.signer}),signal:AbortSignal.timeout(18000)});const data=await r.json();if(!r.ok||typeof data.verified!=='boolean')throw Error(data.message||'Verification did not complete.');proofResult=data}
+ try{const r=await apiFetch(integrationURL('solana/verify'),{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({network:proofForm.network,signature:proofForm.signature,expectedSigner:proofForm.signer}),signal:AbortSignal.timeout(18000)});const data=await r.json();if(!r.ok||typeof data.verified!=='boolean')throw Error(data.message||'Verification did not complete.');proofResult=data}
  catch(err){proofError=err.message&&err.message!=='Failed to fetch'?err.message:'Verification endpoint unavailable. Try the server-backed site when available.'}
  finally{proofBusy=false;if(view==='verify')render()}
 }
@@ -178,4 +211,11 @@ document.addEventListener('change',e=>{if(e.target.id==='proofFile')checkLocalFi
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='githubForm')github($('#githubUser').value.trim());else if(e.target.id==='verifyForm')verifyProof();else if(e.target.id==='askForm')respond($('#question').value.trim());else if(e.target.id==='capsuleForm'){capsule=collectCapsule();try{localStorage.setItem('btc-capsule',JSON.stringify(capsule));$('#capsuleStatus').innerHTML='<div class="notice">Saved on this browser. Export a copy for long-term preservation.</div>'}catch{$('#capsuleStatus').innerHTML='<div class="notice error">Browser storage unavailable. Export your notes instead.</div>'}}});
 function search(){let q=$('#globalSearch').value.trim().toLowerCase();let results=entries.filter(e=>!q||[e.title,e.text,e.detail,e.lesson,e.category,...e.tags].join(' ').toLowerCase().includes(q));$('#searchResults').innerHTML=results.length?results.map(e=>'<button class="result open-entry" data-id="'+e.id+'">'+e.title+'<small>'+e.date+' · '+e.category+'</small></button>').join(''):'<p class="empty">No matching entries.</p>'}
 function openSearch(){$('#searchDialog').showModal();$('#globalSearch').value='';search();$('#globalSearch').focus()}
+if(connectedDemo){
+ $('#liveAccess').hidden=false;
+ $('#liveAccess').onclick=()=>{$('#demoDialog').showModal();$('#demoToken').focus()};
+ $('#closeDemo').onclick=()=>{$('#demoToken').value='';$('#demoDialog').close()};
+ $('#demoForm').onsubmit=e=>{e.preventDefault();unlockDemo()};
+ $('#lockDemo').onclick=lockDemo;
+}
 $('#searchBtn').onclick=openSearch;$('#closeSearch').onclick=()=>$('#searchDialog').close();$('#closeDetail').onclick=()=>$('#detailDialog').close();$('#globalSearch').oninput=search;$('#menu').onclick=()=>document.body.classList.toggle('mobile-open');document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!$('#searchDialog').open)openSearch()}if(e.key==='Escape')document.body.classList.remove('mobile-open')});render();

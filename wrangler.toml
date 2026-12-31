@@ -1,0 +1,16 @@
+name = "beyond-the-commit"
+main = "dist/server/production.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+keep_vars = true
+
+[vars]
+BTC_FRONTEND_ORIGIN = "https://joseph-njogu.github.io"
+
+[[durable_objects.bindings]]
+name = "PROVIDER_QUOTA"
+class_name = "ProviderQuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProviderQuota"]

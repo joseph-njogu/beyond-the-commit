@@ -1,67 +1,35 @@
 name: Deploy GitHub Pages
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: true
-
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Validate integration configuration
+      - name: Build public frontend
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          SNOWFLAKE_ACCOUNT_HOST: ${{ secrets.SNOWFLAKE_ACCOUNT_HOST }}
-          SNOWFLAKE_PAT: ${{ secrets.SNOWFLAKE_PAT }}
-          SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE }}
-          SNOWFLAKE_SCHEMA: ${{ secrets.SNOWFLAKE_SCHEMA }}
-          SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
-          SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE }}
-        run: |
-          for var in GEMINI_API_KEY \
-            SNOWFLAKE_ACCOUNT_HOST SNOWFLAKE_PAT \
-            SNOWFLAKE_DATABASE SNOWFLAKE_SCHEMA \
-            SNOWFLAKE_WAREHOUSE SNOWFLAKE_ROLE; do
-            if [ -n "${!var}" ]; then
-              echo "$var: Configured"
-            else
-              echo "$var: Missing"
-            fi
-          done
-
-      - name: Build application
+          BTC_API_ORIGIN: ${{ vars.BTC_API_ORIGIN }}
         run: npm run build
-
-      - name: Run tests
-        run: npm test
-
+      - run: npm test
       - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/static
-
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

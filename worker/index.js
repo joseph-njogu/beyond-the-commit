@@ -42,7 +42,7 @@ async function generate(env,action,question,scope){
  const model=env.GEMINI_MODEL||MODEL_DEFAULT;
  if(!/^[a-zA-Z0-9._-]{1,80}$/.test(model))throw Error('configuration');
  const response=await fetch(ENDPOINT,{
-  method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json','Api-Revision':'2026-05-20'},signal:AbortSignal.timeout(22000),
+  method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY,'Content-Type':'application/json','Api-Revision':'2026-05-20'},signal:AbortSignal.timeout(22000),redirect:'error',
   body:JSON.stringify({model,store:false,system_instruction:system,input:JSON.stringify({action,question:prompt,archive:subset}),generation_config:{max_output_tokens:1500,thinking_level:'low'},response_format:{type:'text',mime_type:'application/json',schema:{type:'object',properties:{answer:{type:'string'},source_ids:{type:'array',items:{type:'string',enum:[...allowed]}}},required:['answer','source_ids']}}})
  });
  if(!response.ok)return {upstreamStatus:response.status};
